@@ -261,13 +261,16 @@ plot.DemandasGBA <- function(x) {
   message("graficar")
   data <- x$data
   ndias <- x$ndias
-
   cdate <- Sys.Date()
 
   # máxima últ 12 hs
   max_24 <-
-    data[fecha > fecha[.N] - 12L * 3600L][eds == max(eds, na.rm = T)][1,]
+    data |>
+    _[fecha > fecha[.N] - 12L * 3600L] |>
+    _[eds == max(eds, na.rm = T)] |>
+    _[1,]
 
+  # TODO: Tablero de EDESUR y EDENOR
   plt <- ggplot(data) +
     geom_line(aes(fecha, dem, color = "GBA")) +
     geom_line(aes(fecha, eds, color = "Edesur")) +
@@ -415,7 +418,7 @@ cortes_ENRE <- function() {
 
 }
 
-completarSOTR
+#completarSOTR
 # ---- Otros (aux) ----
 # if (F) {
 #   url <- "https://api.cammesa.com/demanda-svc/demanda/Agentes"

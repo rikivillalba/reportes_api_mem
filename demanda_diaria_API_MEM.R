@@ -262,6 +262,16 @@ plot.DemandasGBA <- function(x) {
   data <- x$data
   ndias <- x$ndias
   cdate <- Sys.Date()
+  
+  time_breaks <- seq(
+    data[, trunc(min(fecha), "day")], 
+    data[, trunc(max(fecha) + 86400, "day")], 
+    by = "12 hour")
+  
+  time_breaks <- time_breaks[
+    time_breaks >= data[, min(fecha) - 12 * 3600] 
+    & time_breaks <= data[, max(fecha) + 12 * 3600]
+  ]
 
   # máxima últ 12 hs
   max_24 <-
@@ -269,16 +279,20 @@ plot.DemandasGBA <- function(x) {
     _[fecha > fecha[.N] - 12L * 3600L] |>
     _[eds == max(eds, na.rm = T)] |>
     _[1,]
+  
+  setnafill(data, "locf", cols = "temp")
+  setnafill(data, "nocb", cols = "temp")
 
   # TODO: Tablero de EDESUR y EDENOR
   plt_demanda <- ggplot(data) +
-    geom_line(aes(fecha, dem, color = factor("Demanda [MWh]"))) +
+    geom_line(aes(fecha, dem, color = factor("Demanda [MWh]")), linewidth = 1) +
     geom_line(aes(fecha, temp, color = factor("Temperatura [\u00b0C]")), linetype = "dashed") +
     scale_color_manual(values = c("#4E79A7", "#F28E2B")) +
     guides(color = guide_legend("Ref.")) +
     scale_x_datetime(
-      breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "12 hour"),
-      minor_breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "3 hour"),
+      #breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "12 hour"),
+      breaks = time_breaks,
+#      minor_breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "3 hour"),
       date_labels = "%d %b %Hh"
     ) +
     scale_y_continuous(
@@ -286,6 +300,9 @@ plot.DemandasGBA <- function(x) {
       name = "Demanda de energía en Gran Buenos Aires",
       sec.axis = sec_axis(\(x) x / 250 - 10, name = "Temperatura \u00b0C")
     ) +
+    coord_cartesian(
+      xlim = data[,range(fecha) + 3600 * c(-1,1)], 
+      expand = as.logical(c(1L,0L,1L,0L))) +
     theme(
       axis.text.x = element_text(angle = 90),
       legend.position = "top", 
@@ -302,19 +319,14 @@ plot.DemandasGBA <- function(x) {
     annotate("label",
       hjust = "right",
       size = 4,
-      x = max_24[, fecha] + c(0, 0, 0, 0),
-      y = max_24[, unlist(.(
-        eds + 500, dem + 500, eds + 1000,
-        (temp)
-      ))],
-      color = c("black", "black", "black", "red"),
+      x = max_24[, fecha] + c(0, 0),
+      y = max_24[, unlist(.(dem + 500, (temp)))],
+      color = c("black", "red"),
       fill = "white",
       alpha = 0.75,
       label = max_24[, unlist(
         .(
-          sprintf("%d MW", eds),
-          sprintf("%d MW", dem),
-          format(fecha),
+          sprintf("dem. max. 12 hs: %d MW (%s)", dem, format(fecha, "%d/%m %H:%M")),
           sprintf("%1.0f\u00b0C (máx. 12hs)", temp / 250L - 10L)
         )
       )]
@@ -369,7 +381,7 @@ plot.DemandasGBA <- function(x) {
         axis.ticks.x = element_blank()) +
       labs(subtitle="Cortes ENRE (Edesur)")
 
-    plt_demanda <- plot_grid(
+    plt <- plot_grid(
       nrow = 2, ncol = 1,  align = "v", rel_heights = 2:1,
       plt_demanda,
       # medición aprox. de las etiquetas de cortes
@@ -390,7 +402,7 @@ plot.DemandasGBA <- function(x) {
       }
     )
   }
-  plt_demanda
+  plt
 }
 
 cortes_ENRE <- function() {

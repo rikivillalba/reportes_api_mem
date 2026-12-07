@@ -272,27 +272,27 @@ plot.DemandasGBA <- function(x) {
 
   # TODO: Tablero de EDESUR y EDENOR
   plt_demanda <- ggplot(data) +
-    geom_line(aes(fecha, dem, color = "GBA")) +
-    geom_line(aes(fecha, eds, color = "Edesur")) +
-    geom_line(aes(fecha, temp, color = "Temperatura"),
-                       linetype = "dashed") +
-    scale_color_manual(values = c(
-      Edesur = "blue", Temperatura = "red", GBA = "black"
-    )) +
+    geom_line(aes(fecha, dem, color = factor("Demanda [MWh]"))) +
+    geom_line(aes(fecha, temp, color = factor("Temperatura [\u00b0C]")), linetype = "dashed") +
+    scale_color_manual(values = c("#4E79A7", "#F28E2B")) +
     guides(color = guide_legend("Ref.")) +
     scale_x_datetime(
-      breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "6 hour"),
+      breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "12 hour"),
       minor_breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "3 hour"),
       date_labels = "%d %b %Hh"
     ) +
     scale_y_continuous(
-      breaks = scales::extended_breaks(n = 10),
-      name = "Demanda GBA y Edesur [MWh]",
+      breaks = scales::extended_breaks(n = 10L),
+      name = "Demanda de energía en Gran Buenos Aires",
       sec.axis = sec_axis(\(x) x / 250 - 10, name = "Temperatura \u00b0C")
     ) +
     theme(
       axis.text.x = element_text(angle = 90),
-      legend.position = "top", axis.title.x = element_blank()
+      legend.position = "top", 
+      axis.title.x = element_blank(),
+      panel.background = element_blank(), 
+      panel.grid = element_line(colour = "lightgray")
+      
     ) +
     labs(
       title = "Demanda GBA/Edesur vs Temperatura y Cortes",
@@ -325,26 +325,37 @@ plot.DemandasGBA <- function(x) {
     label.span <- 18L*3600L
     # determinar picos de cortes
     # Asumo fecha ordenada, 5 minutos
-
-    max.all <- data[, if (all(is.na(cortes))) 0 else
-      quantile(cortes, .5, na.rm = TRUE)]
+    max.all <- if (all(is.na(data$cortes))) 0 else quantile(data$cortes, .5, na.rm = TRUE)
     data[, cortes.range := FALSE]
-
-    while (
-      nrow(max.curr <- data[
-        by = .(cortes.range, r = rleid(cortes.range)), ,
-        if (!all(is.na(cortes)) && cortes.range == FALSE &&
-          diff(range(as.numeric(fecha))) >= label.span) {
+    
+    while ({
+      max.curr <- data[
+        ,
+        by = .(cortes.range, r = rleid(cortes.range)),
+        if (!all(is.na(cortes)) && cortes.range == FALSE 
+            && diff(range(as.numeric(fecha))) >= label.span) {
           corte.max.i <- match(max(cortes, na.rm = TRUE), cortes)
-          if (cortes[corte.max.i] > max.all) .(
-            fd = fecha[corte.max.i] - label.span,
-            fh = fecha[corte.max.i] + label.span,
-            fmax = fecha[corte.max.i] )}]) > 0
-    ) {
-      data[max.curr, on = .(fecha > fd, fecha <= fh), by = .EACHI,
-           cortes.range := TRUE]
-      data[max.curr, on = .(fecha == fmax), by = .EACHI,
-           fmax := i.fmax]
+          if (cortes[corte.max.i] > max.all) {
+            .(
+              fd = fecha[corte.max.i] - label.span,
+              fh = fecha[corte.max.i] + label.span,
+              fmax = fecha[corte.max.i] 
+            )
+          }
+        }
+      ]
+      nrow(max.curr) > 0
+    }) {
+      data[
+        max.curr, 
+        on = .(fecha > fd, fecha <= fh), by = .EACHI,
+        cortes.range := TRUE
+      ]
+      data[
+        max.curr, 
+        on = .(fecha == fmax), by = .EACHI,
+        fmax := i.fmax
+      ]
     }
 
     plt_cortes <- ggplot(data, aes(fecha, cortes)) +

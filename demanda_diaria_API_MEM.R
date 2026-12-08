@@ -360,12 +360,12 @@ plot.DemandasGBA <- function(x) {
       geom_label(
         data = cortes_area[fmax == TRUE], 
         aes(fecha, cortes, label = format(fecha, "%d/%m %H:%M")),
-        size = 5, alpha = 0.5, nudge_y = nudge_1
+        size = 9 / 2.845, alpha = 0.5, nudge_y = nudge_1
       ) +
       geom_label(
         data = cortes_area[fmax == TRUE], 
         aes(fecha, cortes, label = sprintf("%s", cortes)),
-        size = 5, alpha = 0.5, nudge_y = nudge_2
+        size = 9 / 2.845, alpha = 0.5, nudge_y = nudge_2
       ) +
       facet_grid(cols = vars(area)) +
       labs(subtitle="Clientes sin suministro (fuente: web del ENRE)")
@@ -378,7 +378,7 @@ plot.DemandasGBA <- function(x) {
   
   plt <- plot_grid(
     plt_demanda, plt_cortes,
-    nrow = 2, ncol = 1,  align = "v", rel_heights = 2:1,
+    nrow = 2, ncol = 1,  align = "v", rel_heights = 3:2,
     axis = "tblr"
   )
   plt

@@ -276,11 +276,24 @@ plot.DemandasGBA <- function(x) {
     _[fecha > fecha[.N] - 12L * 3600L] |>
     _[dem == max(dem, na.rm = T)][1,]
   
+  dem_max_guide <- sprintf("dem. max. 12 hs (%s)", format(max_24[, fecha], "%d/%m %H:%M"))
+  max_24[, (dem_max_guide) := dem]
+  
+  fmt_dem_fecha <- function(dem, fecha) {
+    sprintf("dem. max. 12 hs: %d MW (%s)", dem, format(fecha, "%d/%m %H:%M"))
+  } 
+  
   plt_demanda <- ggplot(data) +
     geom_line(aes(fecha, dem, color = factor("Demanda [MWh]")), linewidth = 1) +
     geom_line(aes(fecha, temp, color = factor("Temperatura [\u00b0C]")), linetype = "dashed") +
-    scale_color_manual(values = c("#4E79A7", "#F28E2B")) +
-    guides(color = guide_legend(NULL)) +
+    geom_point(
+      data = max_24, aes(fecha, dem, color = factor(dem_max_guide))
+    ) +
+    scale_color_manual(
+      values = c("#4E79A7", "#F28E2B", "red"),
+      guide = guide_legend(title = NULL)
+    ) +
+    facet_grid(cols = vars(group = "Demanda y temperatura")) +
     scale_x_datetime(breaks = time_breaks(hours = 12), date_labels = "%d %b %Hh") +
     scale_y_continuous(
       breaks = scales::extended_breaks(n = 10L),
@@ -291,26 +304,15 @@ plot.DemandasGBA <- function(x) {
       xlim = data[,range(fecha) + 2 * 3600 * c(-1, 1)], 
       expand = as.logical(c(1L,0L,1L,0L))) +
     theme(
+      legend.position = "top",
+      axis.title.x = element_blank(), 
       axis.text.x = element_text(angle = 90),
-      legend.position = "top", 
-      axis.title.x = element_blank(),
-      panel.background = element_blank(), 
-      panel.grid = element_line(colour = "lightgray")
+      axis.ticks.x = element_blank()
     ) +
     labs(
-      title = "Demanda GBA/Edesur vs Temperatura y Cortes",
+      title = "Demanda de energía [MWh]",
       subtitle = data[, format(max(fecha), "%Y-%m-%d %H:%M hs", tz = tz)]
-    ) +
-    annotate(
-      "label",
-      x = max_24[, fecha] + c(0, 0), y = max_24[, c(dem + 500, (temp))],
-      hjust = "right", # size = 4,
-      color = c("black", "red"), fill = "white",alpha = 0.75,
-      label = max_24[, c(
-        sprintf("dem. max. 12 hs: %d MW (%s)", dem, format(fecha, "%d/%m %H:%M")),
-        sprintf("%1.0f\u00b0C (máx. 12hs)", temp / 250L - 10L)
-      )]
-    )
+    ) 
 
   # corte
   if (x$hasCortes) {
@@ -356,7 +358,8 @@ plot.DemandasGBA <- function(x) {
       theme(
         axis.title.x = element_blank(), 
         axis.text.x = element_text(angle = 90),
-        axis.ticks.x = element_blank()) +
+        axis.ticks.x = element_blank()
+      ) +
       geom_label(
         data = cortes_area[fmax == TRUE], 
         aes(fecha, cortes, label = format(fecha, "%d/%m %H:%M")),
@@ -369,9 +372,6 @@ plot.DemandasGBA <- function(x) {
       ) +
       facet_grid(cols = vars(area)) +
       labs(subtitle="Clientes sin suministro (fuente: web del ENRE)")
-    # medición aprox. de las etiquetas de cortes
-    # $children$axis$grobs[[2]]$children[[1]]$label
-    # size es mm
   } else {
     plt_cortes <- ggplot()
   }
@@ -400,7 +400,6 @@ cortes_ENRE <- function() {
 }
 
 # ---- Init ----
-
 {
 
   library(ggplot2)
@@ -411,7 +410,7 @@ cortes_ENRE <- function() {
   Sys.setenv(TZ = "America/Buenos_Aires")
   
   local({
-    demandasGBA <- obtenerDemandasGBA(completar = FALSE)
+    demandasGBA <- obtenerDemandasGBA(completar = TRUE)
     dem <- demandasGBA$data
     temp.fillna <- dem[!is.na(temp)][dem, on = "fecha", roll = "nearest", temp]
     dem[, temp := temp.fillna]

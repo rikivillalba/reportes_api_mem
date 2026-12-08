@@ -260,123 +260,127 @@ obtenerDemandasGBA <- function(ndias = 15L, completar = TRUE) {
 plot.DemandasGBA <- function(x) {
   message("graficar")
   data <- x$data
-  ndias <- x$ndias
-
   cdate <- Sys.Date()
+  tz <- "America/Buenos_Aires"
+  
+  time_breaks <- function(hours) {
+    r <- data[, range(fecha) + c(-1, 1) * hours * 3600]
+    by <- sprintf("%d hours", hours)
+    s <- seq(trunc(r[1L], "day"), trunc(r[2L] + 86400L, "day"), by = by) 
+    s[s >= r[1L] & s <= r[2L]]
+  }
 
   # máxima últ 12 hs
   max_24 <-
-    data[fecha > fecha[.N] - 12L * 3600L][eds == max(eds, na.rm = T)][1,]
-
-  plt <- ggplot(data) +
-    geom_line(aes(fecha, dem, color = "GBA")) +
-    geom_line(aes(fecha, eds, color = "Edesur")) +
-    geom_line(aes(fecha, temp, color = "Temperatura"),
-                       linetype = "dashed") +
-    scale_color_manual(values = c(
-      Edesur = "blue", Temperatura = "red", GBA = "black"
-    )) +
-    guides(color = guide_legend("Ref.")) +
-    scale_x_datetime(
-      breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "6 hour"),
-      minor_breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "3 hour"),
-      date_labels = "%d %b %Hh"
+    data |>
+    _[fecha > fecha[.N] - 12L * 3600L] |>
+    _[dem == max(dem, na.rm = T)][1,]
+  
+  dem_max_guide <- sprintf("dem. max. 12 hs (%s)", format(max_24[, fecha], "%d/%m %H:%M"))
+  max_24[, (dem_max_guide) := dem]
+  
+  fmt_dem_fecha <- function(dem, fecha) {
+    sprintf("dem. max. 12 hs: %d MW (%s)", dem, format(fecha, "%d/%m %H:%M"))
+  } 
+  
+  plt_demanda <- ggplot(data) +
+    geom_line(aes(fecha, dem, color = factor("Demanda [MWh]")), linewidth = 1) +
+    geom_line(aes(fecha, temp, color = factor("Temperatura [\u00b0C]")), linetype = "dashed") +
+    geom_point(
+      data = max_24, aes(fecha, dem, color = factor(dem_max_guide))
     ) +
+    scale_color_manual(
+      values = c("#4E79A7", "#F28E2B", "red"),
+      guide = guide_legend(title = NULL)
+    ) +
+    facet_grid(cols = vars(group = "Demanda y temperatura")) +
+    scale_x_datetime(breaks = time_breaks(hours = 12), date_labels = "%d %b %Hh") +
     scale_y_continuous(
-      breaks = scales::extended_breaks(n = 10),
-      name = "Demanda GBA y Edesur [MWh]",
+      breaks = scales::extended_breaks(n = 10L),
+      name = "Demanda de energía en Gran Buenos Aires",
       sec.axis = sec_axis(\(x) x / 250 - 10, name = "Temperatura \u00b0C")
     ) +
+    coord_cartesian(
+      xlim = data[,range(fecha) + 2 * 3600 * c(-1, 1)], 
+      expand = as.logical(c(1L,0L,1L,0L))) +
     theme(
+      legend.position = "top",
+      axis.title.x = element_blank(), 
       axis.text.x = element_text(angle = 90),
-      legend.position = "top", axis.title.x = element_blank()
+      axis.ticks.x = element_blank()
     ) +
     labs(
-      title = "Demanda GBA/Edesur vs Temperatura y Cortes",
-      subtitle = data[, format(max(fecha), "%Y-%m-%d %H:%M hs",
-                               tz = "America/Buenos_Aires")]
-    ) +
-    annotate("label",
-      hjust = "right",
-      size = 4,
-      x = max_24[, fecha] + c(0, 0, 0, 0),
-      y = max_24[, unlist(.(
-        eds + 500, dem + 500, eds + 1000,
-        (temp)
-      ))],
-      color = c("black", "black", "black", "red"),
-      fill = "white",
-      alpha = 0.75,
-      label = max_24[, unlist(
-        .(
-          sprintf("%d MW", eds),
-          sprintf("%d MW", dem),
-          format(fecha),
-          sprintf("%1.0f\u00b0C (máx. 12hs)", temp / 250L - 10L)
-        )
-      )]
-    )
+      title = "Demanda de energía [MWh]",
+      subtitle = data[, format(max(fecha), "%Y-%m-%d %H:%M hs", tz = tz)]
+    ) 
 
   # corte
-  if (!is.null(data$cortes)) {
-    label.span <- 18L*3600L
+  if (x$hasCortes) {
+    label.span <- 48L * 3600L
     # determinar picos de cortes
     # Asumo fecha ordenada, 5 minutos
+    cortes_area <- data |> data.table::melt(
+      id.vars = "fecha", measure.vars = patterns("cortes"),
+      variable.name = "area", value.name = "cortes"
+    )
+    cortes_area[, area := factor(
+      area, 
+      levels = c("cortes_edn", "cortes_eds"), 
+      labels = c("EDENOR", "EDESUR")
+    )]
+    
+    thresh <- cortes_area[, by = "area", .(cortes = quantile(cortes, .5, na.rm = TRUE))]
+    setnafill(thresh, fill = 0, cols = "cortes")
+    cortes_area[,fecha0 := fecha]
 
-    max.all <- data[, if (all(is.na(cortes))) 0 else
-      quantile(cortes, .5, na.rm = TRUE)]
-    data[, cortes.range := FALSE]
-
-    while (
-      nrow(max.curr <- data[
-        by = .(cortes.range, r = rleid(cortes.range)), ,
-        if (!all(is.na(cortes)) && cortes.range == FALSE &&
-          diff(range(as.numeric(fecha))) >= label.span) {
-          corte.max.i <- match(max(cortes, na.rm = TRUE), cortes)
-          if (cortes[corte.max.i] > max.all) .(
-            fd = fecha[corte.max.i] - label.span,
-            fh = fecha[corte.max.i] + label.span,
-            fmax = fecha[corte.max.i] )}]) > 0
-    ) {
-      data[max.curr, on = .(fecha > fd, fecha <= fh), by = .EACHI,
-           cortes.range := TRUE]
-      data[max.curr, on = .(fecha == fmax), by = .EACHI,
-           fmax := i.fmax]
+    bisect <- function(cur_area, from, to) {
+      limits <- data.table(area = cur_area, from = from, to = to)
+      fecha_max <- cortes_area |>
+        _[limits, on = .(area, fecha >= from, fecha <= to), nomatch = NULL] |>
+        _[thresh, on = .(area, cortes >= cortes), fecha0[which.max(x.cortes)], nomatch = NULL]
+      if (length(fecha_max) == 0) return(as.POSIXct(NULL))
+      b1 <- bisect(cur_area, from, fecha_max - label.span - 1)
+      b2 <- bisect(cur_area, fecha_max + label.span + 1, to)
+      c(b1, fecha_max, b2)
     }
 
-    plt <- plot_grid(
-      nrow = 2, ncol = 1,  align = "v", rel_heights = 2:1,
-      plt,
-      {
-        plt_cortes <- ggplot(data, aes(fecha, cortes)) +
-          geom_line(color="darkorange",linewidth=1) +
-          scale_x_datetime(
-            breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "6 hour"),
-            minor_breaks = seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "3 hour"),
-            date_labels = "%d %b %Hh") +
-          theme(
-            axis.title.x = element_blank(), axis.text.x = element_blank(),
-            axis.ticks.x = element_blank()) +
-          labs(subtitle="Cortes ENRE (Edesur)")
-        # medición aprox. de las etiquetas de cortes
-        # $children$axis$grobs[[2]]$children[[1]]$label
-        # size es mm
-        if ("fmax" %in% names(data)) {
-          plt_cortes +
-            geom_label(
-              data = data[!is.na(fmax)], aes(fecha, cortes, label = format(fecha, "%d/%m %H:%M")),
-              size = 4, nudge_y = data[,1e-1 * (ceiling(max(cortes, na.rm =  TRUE)/5) * 5) ],
-              alpha = 0.75) +
-            geom_label(
-              data = data[!is.na(fmax)], aes(fecha, cortes, label = sprintf("%s", cortes)),
-              size= 4, nudge_y = data[, 2e-1 * (ceiling(max(cortes, na.rm =  TRUE)/5) * 5) ],
-              alpha = 0.75)
-        } else {
-          plt_cortes
-        }
-      }
-    )
+    cortes_area[, by = area, fmax := fecha %in% bisect(area, min(fecha), max(fecha))]
+    
+    nudge_1 = cortes_area[, 1e-1 * (ceiling(max(cortes, na.rm =  TRUE)/5) * 5) ]
+    nudge_2 = cortes_area[, 2e-1 * (ceiling(max(cortes, na.rm =  TRUE)/5) * 5) ]
+    
+    plt_cortes <- 
+      ggplot(cortes_area, aes(fecha, cortes)) +
+      geom_line(linewidth = 1, color = "#CC79A7") +
+      scale_x_datetime(
+        breaks = time_breaks(hours = 24), #,seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "6 hour"),
+        date_labels = "%d %b") +
+      theme(
+        axis.title.x = element_blank(), 
+        axis.text.x = element_text(angle = 90),
+        axis.ticks.x = element_blank()
+      ) +
+      geom_label(
+        data = cortes_area[fmax == TRUE], 
+        aes(fecha, cortes, label = format(fecha, "%d/%m %H:%M")),
+        size = 9 / 2.845, alpha = 0.5, nudge_y = nudge_1
+      ) +
+      geom_label(
+        data = cortes_area[fmax == TRUE], 
+        aes(fecha, cortes, label = sprintf("%s", cortes)),
+        size = 9 / 2.845, alpha = 0.5, nudge_y = nudge_2
+      ) +
+      facet_grid(cols = vars(area)) +
+      labs(subtitle="Clientes sin suministro (fuente: web del ENRE)")
+  } else {
+    plt_cortes <- ggplot()
   }
+  
+  plt <- plot_grid(
+    plt_demanda, plt_cortes,
+    nrow = 2, ncol = 1,  align = "v", rel_heights = 3:2,
+    axis = "tblr"
+  )
   plt
 }
 
@@ -396,7 +400,6 @@ cortes_ENRE <- function() {
 }
 
 # ---- Init ----
-
 {
 
   library(ggplot2)
@@ -405,17 +408,41 @@ cortes_ENRE <- function() {
   # library(jsonlite)  # por ahora no
 
   Sys.setenv(TZ = "America/Buenos_Aires")
-  demandasGBA <- obtenerDemandasGBA(completar = TRUE)
-  cortes <- as.data.table(cortes_ENRE())[,- "temp"]
-  cortes.dateGBA <- cortes[demandasGBA$data, on = c("UTCtime" = "fecha"), roll = +Inf, EDS]
-  demandasGBA$data[, cortes := cortes.dateGBA]
-  png("demanda_diaria.png", width = 1280, height = 720)
-  print(plot(demandasGBA))
-  dev.off()
+  
+  local({
+    demandasGBA <- obtenerDemandasGBA(completar = TRUE)
+    dem <- demandasGBA$data
+    temp.fillna <- dem[!is.na(temp)][dem, on = "fecha", roll = "nearest", temp]
+    dem[, temp := temp.fillna]
+    dem[, eds := NULL]
+  
+    demandasGBA$hasCortes <- FALSE
+    cortes <- as.data.table(cortes_ENRE())
+    if (NROW(cortes)) {
+      cortes[, temp := NULL]
+      setnames(cortes, "UTCtime", "fecha")
+      
+      cortes.dateGBA <- cortes[dem, on = "fecha", roll = "nearest"]
+      dem[cortes.dateGBA, on = "fecha", let(
+        cortes_edn = i.EDN,
+        cortes_eds = i.EDS
+      )]
+      
+      if (dem[, any(!is.na(cortes_edn) | !is.na(cortes_eds))]) {
+        demandasGBA$hasCortes <- TRUE
+      }
+    }
+    
+    demandasGBA$data <- dem
+    png("demanda_diaria.png", width = 1280, height = 720, res = 120)
+    print(plot(demandasGBA))
+  #  ggsave("demanda_diaria.png", plot(demandasGBA),1280,720)
+    dev.off()
+  })
 
 }
 
-completarSOTR
+#completarSOTR
 # ---- Otros (aux) ----
 # if (F) {
 #   url <- "https://api.cammesa.com/demanda-svc/demanda/Agentes"

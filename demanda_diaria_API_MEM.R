@@ -276,12 +276,9 @@ plot.DemandasGBA <- function(x) {
     _[fecha > fecha[.N] - 12L * 3600L] |>
     _[dem == max(dem, na.rm = T)][1,]
   
-  dem_max_guide <- sprintf("dem. max. 12 hs (%s)", format(max_24[, fecha], "%d/%m %H:%M"))
+  dem_max_guide <- max_24 |>
+    _[, sprintf("dem. max. 12 hs: %d MW (%s)", dem, format(fecha, "%d/%m %H:%M"))]
   max_24[, (dem_max_guide) := dem]
-  
-  fmt_dem_fecha <- function(dem, fecha) {
-    sprintf("dem. max. 12 hs: %d MW (%s)", dem, format(fecha, "%d/%m %H:%M"))
-  } 
   
   plt_demanda <- ggplot(data) +
     geom_line(aes(fecha, dem, color = factor("Demanda [MWh]")), linewidth = 1) +
@@ -297,7 +294,7 @@ plot.DemandasGBA <- function(x) {
     scale_x_datetime(breaks = time_breaks(hours = 12), date_labels = "%d %b %Hh") +
     scale_y_continuous(
       breaks = scales::extended_breaks(n = 10L),
-      name = "Demanda de energía en Gran Buenos Aires",
+      name = "Demanda de energía, MWh",
       sec.axis = sec_axis(\(x) x / 250 - 10, name = "Temperatura \u00b0C")
     ) +
     coord_cartesian(
@@ -310,8 +307,10 @@ plot.DemandasGBA <- function(x) {
       axis.ticks.x = element_blank()
     ) +
     labs(
-      title = "Demanda de energía [MWh]",
-      subtitle = data[, format(max(fecha), "%Y-%m-%d %H:%M hs", tz = tz)]
+      title = "Demanda de energía y estado del servicio - Gran Buenos Aires - últimos 15 días",
+      subtitle = data[, sprintf(
+        "Actualizado: %s", format(max(fecha), "%Y-%m-%d %H:%M hs", tz = tz)
+      )]
     ) 
 
   # corte
@@ -405,12 +404,11 @@ cortes_ENRE <- function() {
   library(ggplot2)
   library(cowplot)
   library(data.table)
-  # library(jsonlite)  # por ahora no
 
   Sys.setenv(TZ = "America/Buenos_Aires")
   
   local({
-    demandasGBA <- obtenerDemandasGBA(completar = TRUE)
+    demandasGBA <- obtenerDemandasGBA(ndias = 15L, completar = FALSE)
     dem <- demandasGBA$data
     temp.fillna <- dem[!is.na(temp)][dem, on = "fecha", roll = "nearest", temp]
     dem[, temp := temp.fillna]
@@ -436,32 +434,7 @@ cortes_ENRE <- function() {
     demandasGBA$data <- dem
     png("demanda_diaria.png", width = 1280, height = 720, res = 120)
     print(plot(demandasGBA))
-  #  ggsave("demanda_diaria.png", plot(demandasGBA),1280,720)
     dev.off()
   })
 
 }
-
-#completarSOTR
-# ---- Otros (aux) ----
-# if (F) {
-#   url <- "https://api.cammesa.com/demanda-svc/demanda/Agentes"
-#
-#   withRetries(5, agente.data <- httr::content(httr::GET(url)))
-#
-#   setDT(agente)
-#
-#   distrib <- agente[tagNemo == "DI"]
-# }
-#
-# e
-# # ---- completar demandas sotr ----
-# # todos las regiones
-# if (F) {
-#   completarSOTR()
-# }
-#
-# # ---- compilar demanda SOTR ----
-# if (F) {
-#   compilarSOTR()
-# }

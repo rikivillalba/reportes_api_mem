@@ -302,7 +302,7 @@ plot.DemandasGBA <- function(x) {
     ) +
     coord_cartesian(
       xlim = data[,range(fecha) + 2 * 3600 * c(-1, 1)], 
-      expand = as.logical(c(1L,0L,1L,0L))) +
+      expand = as.logical(c(1L,0L,1L,0L)[1])) +
     theme(
       legend.position = "top",
       axis.title.x = element_blank(), 

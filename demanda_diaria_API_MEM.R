@@ -262,7 +262,8 @@ plot.DemandasGBA <- function(x) {
   data <- x$data
   cdate <- Sys.Date()
   tz <- "America/Buenos_Aires"
-  
+  watermark = "github.com/rikivillalba/reportes_api_mem"
+    
   time_breaks <- function(hours) {
     r <- data[, range(fecha) + c(-1, 1) * hours * 3600]
     by <- sprintf("%d hours", hours)
@@ -290,8 +291,14 @@ plot.DemandasGBA <- function(x) {
       values = c("#4E79A7", "#F28E2B", "red"),
       guide = guide_legend(title = NULL)
     ) +
+    annotate(
+      geom = "text", label = watermark, 
+      x = as.POSIXct(Inf), y= Inf, hjust = 1, vjust = 1, size = 5, alpha = .1
+    ) +
     facet_grid(cols = vars(group = "Demanda y temperatura")) +
-    scale_x_datetime(breaks = time_breaks(hours = 12), date_labels = "%d %b %Hh") +
+    scale_x_datetime(
+      breaks = time_breaks(hours = 12), date_labels = "%d %b %Hh"
+    ) +
     scale_y_continuous(
       breaks = scales::extended_breaks(n = 10L),
       name = "Demanda de energía, MWh",
@@ -352,7 +359,7 @@ plot.DemandasGBA <- function(x) {
       ggplot(cortes_area, aes(fecha, cortes)) +
       geom_line(linewidth = 1, color = "#CC79A7") +
       scale_x_datetime(
-        breaks = time_breaks(hours = 24), #,seq(as.POSIXct(cdate - ndias), data[, max(fecha)], "6 hour"),
+        breaks = time_breaks(hours = 24),
         date_labels = "%d %b") +
       theme(
         axis.title.x = element_blank(), 
@@ -368,6 +375,10 @@ plot.DemandasGBA <- function(x) {
         data = cortes_area[fmax == TRUE], 
         aes(fecha, cortes, label = sprintf("%s", cortes)),
         size = 9 / 2.845, alpha = 0.5, nudge_y = nudge_2
+      ) +
+      annotate(
+        geom = "text", label = watermark, 
+        x = as.POSIXct(Inf), y = Inf, hjust = 1, vjust = 1, size = 4, alpha = .1
       ) +
       facet_grid(cols = vars(area)) +
       labs(subtitle="Clientes sin suministro (fuente: web del ENRE)")
@@ -408,7 +419,9 @@ cortes_ENRE <- function() {
   Sys.setenv(TZ = "America/Buenos_Aires")
   
   local({
-    demandasGBA <- obtenerDemandasGBA(ndias = 15L, completar = TRUE)
+    demandasGBA <- obtenerDemandasGBA(
+      ndias = 15L, completar = getOption("reportes_api_mem.completar", TRUE)
+    )
     dem <- demandasGBA$data
     temp.fillna <- dem[!is.na(temp)][dem, on = "fecha", roll = "nearest", temp]
     dem[, temp := temp.fillna]

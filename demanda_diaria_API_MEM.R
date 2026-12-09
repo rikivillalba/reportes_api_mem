@@ -408,7 +408,7 @@ cortes_ENRE <- function() {
   Sys.setenv(TZ = "America/Buenos_Aires")
   
   local({
-    demandasGBA <- obtenerDemandasGBA(ndias = 15L, completar = FALSE)
+    demandasGBA <- obtenerDemandasGBA(ndias = 15L, completar = TRUE)
     dem <- demandasGBA$data
     temp.fillna <- dem[!is.na(temp)][dem, on = "fecha", roll = "nearest", temp]
     dem[, temp := temp.fillna]

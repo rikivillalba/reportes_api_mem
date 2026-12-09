@@ -16,7 +16,7 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3      # baja script, demanda_diaria*.txt y renv.lock
+    - uses: actions/checkout@v7      # baja script, demanda_diaria*.txt y renv.lock
     - run: |
         echo "datetime=$(date -u +'%Y%m%dT%H%M%SZ')" >> $GITHUB_ENV      
         git config user.name "github-actions[bot]"
@@ -37,7 +37,7 @@ jobs:
       run: Rscript demanda_diaria_API_MEM.R               # generar gráfico
     - run: cp demanda_diaria.png demanda_diaria_${{ env.datetime }}.png   # cambia nombre
     - id: upload_plot_artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: ${{ github.run_id }}_demanda_diaria_${{ env.datetime }}
         path: demanda_diaria_${{ env.datetime }}.png
@@ -79,11 +79,11 @@ jobs:
       artifact-url: ${{ needs.run-r-script.outputs.artifact-url }}      
     steps:
       - if: false      # ARTEFACTO DESACTIVADO
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: ${{ github.run_id }}_demanda_diaria_${{ env.datetime }}          
       - if: false      # MAIL DESACTIVADO
-        uses: dawidd6/action-send-mail@v3
+        uses: dawidd6/action-send-mail@v24
         with:
           server_address: smtp.gmail.com
           server_port: 465

@@ -159,9 +159,8 @@ validate <- function(df) {
   df
 }
 
-data <- readLines(
-  url("https://www.enre.gov.ar/Graficos/UFS/data/Datos_UFS.js?1"), 
-  warn = FALSE)
+# depende de fetch gh actions previo
+data <- readLines("cortes_ENRE.part")
 
 data.proc <- data |> 
   paste(collapse="")  |> strsplit(";") |> _[[1]] |>

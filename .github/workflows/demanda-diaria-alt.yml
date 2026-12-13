@@ -27,13 +27,17 @@ jobs:
       with:                 
         install-r: false    
     - uses: r-lib/actions/setup-renv@v2
+    - id: fetch_cortes_ENRE
+      continue-on-error: true
+      run: curl --fail --show-error --location 'https://www.enre.gov.ar/Graficos/UFS/data/Datos_UFS.js?1' --output cortes_ENRE.part
     - id: cortes_ENRE            # actualiza cortes_ENRE para incluir en el gráfico.
+      if: ${{ steps.fetch_cortes_ENRE.outcome == 'success' }}
       continue-on-error: true
       run: Rscript cortes_ENRE.R
     # en teoría esto no seríatan necesario (el csv no se pisa)  
     - if: ${{ steps.cortes_ENRE.outcome != 'success' }}   
       run: |
-        echo "::warning::Cortes ENRE terminó con error. Se restaura cortes.csv"
+        echo "::warning::No se actualizó Cortes ENRE. Se restaura cortes.csv"
         git restore cortes.csv
     - id: generar_grafico
       run: Rscript demanda_diaria_API_MEM.R               # generar gráfico

@@ -32,7 +32,9 @@ jobs:
       run: Rscript cortes_ENRE.R
     # en teoría esto no seríatan necesario (el csv no se pisa)  
     - if: ${{ steps.cortes_ENRE.outcome != 'success' }}   
-      run: git restore cortes.csv
+      run: |
+        echo "::warning::Cortes ENRE terminó con error. Se restaura cortes.csv"
+        git restore cortes.csv
     - id: generar_grafico
       run: Rscript demanda_diaria_API_MEM.R               # generar gráfico
     - run: cp demanda_diaria.png demanda_diaria_${{ env.datetime }}.png   # cambia nombre

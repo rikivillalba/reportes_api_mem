@@ -163,7 +163,6 @@ validate <- function(df) {
 # cambia un poco (mejorada) cambiado el 14/12/26. El parser igual funciona.
 # depende de fetch gh actions previo
 data <- readLines("cortes_ENRE.part")
-data <- data1
 data.proc <- data |> 
   paste(collapse="")  |> strsplit(";") |> _[[1]] |>
   lapply(\(i) regmatches(i, regexec("^ *(\\S*) *[=:] *(.*)$", i))[[1]]) |> 

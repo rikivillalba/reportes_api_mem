@@ -29,7 +29,8 @@ jobs:
     - uses: r-lib/actions/setup-renv@v2
     - id: fetch_cortes_ENRE
       continue-on-error: true
-      run: curl --fail --show-error --location 'https://www.enre.gov.ar/Graficos/UFS/data/Datos_UFS.js?1' --output cortes_ENRE.part
+#      run: curl --fail --show-error --location 'https://www.enre.gov.ar/Graficos/UFS/data/Datos_UFS.js?1' --output cortes_ENRE.part
+      run: curl --fail --show-error --location 'https://cortes.enre.gov.ar/UFS/data/Datos_UFS.js?1' --output cortes_ENRE.part
     - id: cortes_ENRE            # actualiza cortes_ENRE para incluir en el gráfico.
       if: ${{ steps.fetch_cortes_ENRE.outcome == 'success' }}
       continue-on-error: true

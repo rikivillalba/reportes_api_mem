@@ -158,10 +158,12 @@ validate <- function(df) {
     all(diff(df$UTCtime) > 0))
   df
 }
-
+# URL clásica 'https://www.enre.gov.ar/Graficos/UFS/data/Datos_UFS.js?1'
+# URL nueva "https://cortes.enre.gov.ar/UFS/data/Datos_UFS.js?1"
+# cambia un poco (mejorada) cambiado el 14/12/26. El parser igual funciona.
 # depende de fetch gh actions previo
 data <- readLines("cortes_ENRE.part")
-
+data <- data1
 data.proc <- data |> 
   paste(collapse="")  |> strsplit(";") |> _[[1]] |>
   lapply(\(i) regmatches(i, regexec("^ *(\\S*) *[=:] *(.*)$", i))[[1]]) |> 

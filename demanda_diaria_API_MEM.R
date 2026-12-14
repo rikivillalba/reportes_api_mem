@@ -440,7 +440,7 @@ cortes_ENRE <- function() {
   library(cowplot)
   library(data.table)
 
-  Sys.setenv(TZ = "America/Buenos_Aires")
+  Sys.setenv(TZ = "America/Argentina/Buenos_Aires")
 
   local({
     demandasGBA <- obtenerDemandasGBA(

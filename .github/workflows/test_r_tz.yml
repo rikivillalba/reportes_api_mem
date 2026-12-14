@@ -12,3 +12,5 @@ jobs:
     - run: | 
         Rscript -e 'print(format(Sys.time(), "%d-%m-%Y %H:%M", tz = "America/Buenos_Aires"))'
         Rscript -e 'print(format(Sys.time(), "%d-%m-%Y %H:%M", tz = "Etc/GMT+3"))'
+        Rscript -e 'OlsonNames()'
+        

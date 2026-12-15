@@ -154,7 +154,7 @@ completarSOTR <- function(regiones, fecha = Sys.Date()) {
           colClasses = .csvdefs[[fname]] %||% .csvdefs[["demanda_diaria"]]
         )
         setorder(old_data, fecha, fecha_consulta)
-        desde <- old_data[.N, as.Date(fecha, tz = "America/Buenos_Aires")]
+        desde <- old_data[.N, as.Date(fecha, tz = "America/Argentina/Buenos_Aires")]
         hasta <- fecha
         if (hasta < desde) {
           stop(gettextf(
@@ -267,7 +267,7 @@ obtenerDemandasGBA <- function(ndias = 15L, completar = TRUE) {
   )
   dem[dem.eds, on = "fecha", eds := i.dem]
   # es buena idea esto?
-  setattr(dem$fecha, "tzone", "America/Buenos_Aires")
+  setattr(dem$fecha, "tzone", "America/Argentina/Buenos_Aires")
   data <- dem[
     fecha_consulta >= Sys.Date() - ndias,
     .(fecha, dem, eds,
@@ -281,7 +281,7 @@ plot.DemandasGBA <- function(x) {
   message("graficar")
   data <- x$data
   cdate <- Sys.Date()
-  tz <- "America/Buenos_Aires"
+  tz <- "America/Argentina/Buenos_Aires"
   watermark <- "github.com/rikivillalba/reportes_api_mem"
 
   time_breaks <- function(hours) {
@@ -439,8 +439,6 @@ cortes_ENRE <- function() {
   library(ggplot2)
   library(cowplot)
   library(data.table)
-
-  Sys.setenv(TZ = "America/Argentina/Buenos_Aires")
 
   local({
     demandasGBA <- obtenerDemandasGBA(

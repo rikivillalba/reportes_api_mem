@@ -216,8 +216,9 @@ df1 |>
   write.csv(file = "cortes.csv", row.names = FALSE, quote = FALSE)
 
 if (any(diff(df1$UTCtime, units = "mins") != 5))
-  warning("Algunos valores no son consecutivos o difieren de 5 minutos")
+  message("Algunos valores no son consecutivos o difieren de 5 minutos")
 
+"generado cortes.csv"
 # ---- para recuperar hora del commit y recalcular UTCtime ----
 # hora_act <- as.POSIXct("20250107T202559Z", "%Y%m%dT%H%M%OS", tz = "UTC") + 20L
 # df0 <- read.csv("cortes.csv", sep=",")

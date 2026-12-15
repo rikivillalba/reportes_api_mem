@@ -40,7 +40,8 @@ jobs:
       if: ${{ steps.fetch_cortes_ENRE.outcome == 'success' }}
       continue-on-error: true
       run: Rscript cortes_ENRE.R
-    - if: ${{ steps.cortes_ENRE.outcome != 'success' }}   
+    - id: restore_if_not_success
+      if: ${{ steps.cortes_ENRE.outcome != 'success' }}   
       run: |
         echo "::warning::No se actualizó Cortes ENRE. Se restaura cortes.csv"
         git restore cortes.csv

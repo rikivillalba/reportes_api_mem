@@ -7,6 +7,9 @@ on:
   
 jobs:
   run-r-script:
+    env:        
+      datetime: ''
+      USE_AMEND: 'false'
     outputs:
       datetime: ${{ env.datetime }}
       artifact-url: ${{ steps.upload-plot-artifact.outputs.artifact-url }} 
@@ -60,7 +63,7 @@ jobs:
         CURRENT_DATE=$(date -u +%Y-%m-%d)
         DAYS_DIFF=$(( ($(date -u -d "$CURRENT_DATE" +%s) - $(date -u -d "$LAST_COMMIT_DATE" +%s)) / 86400 ))
         # If the last commit was made within the last 3 days, --amend it
-        if [ $DAYS_DIFF -lt 3 ]; then
+        if [ $USE_AMEND == 'true' && $DAYS_DIFF -lt 3 ]; then
           echo "Amending the commit"
           git commit --amend --m "Actions run_id=${{ github.run_id }}, dt=${{ env.datetime }} (amend)"
           git push --force-with-lease

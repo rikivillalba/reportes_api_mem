@@ -6,7 +6,7 @@ on:
     - cron: '8 12,20,1 * * *'    
   
 jobs:
-  run-r-script:
+  update-content:
     env:        
       datetime: ''
       USE_AMEND: 'false'

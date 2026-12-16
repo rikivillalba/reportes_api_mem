@@ -40,6 +40,24 @@ jobs:
       if: ${{ steps.fetch_cortes_ENRE.outcome == 'success' }}
       continue-on-error: true
       run: Rscript cortes_ENRE.R
+    - name: Fetch NOAA hourly climate data
+      run: |
+        read -r year day_of_year <<< "$(date -u '+%Y %j')"
+        export years="$year"
+        if (( 10#$day_of_year <= 30 )); then
+          years="$years $((year - 1))"
+        fi
+
+        for year_i in $years; do
+          file="GHCNh_ARI0000SAEZ_${year_i}.psv"
+          url="https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/${year_i}/psv/${file}"
+          if curl --fail --show-error --location "$url" --output "${file}.part"; then
+            mv "${file}.part" "$file"
+          else
+            rm -f "${file}.part"
+            echo "::warning::Could not fetch $file"
+          fi
+        done
     - id: restore_if_not_success
       if: ${{ steps.cortes_ENRE.outcome != 'success' }}   
       run: |

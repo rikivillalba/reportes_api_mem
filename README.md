@@ -5,4 +5,13 @@
 
 Se actualiza automáticamente varias veces al día.
 
-![gráfico]( demanda_diaria.png)
+![gráfico](demanda_diaria.png)
+Temperaturas 
+
+![gráfico temperaturas](temp_comparada.png)
+
+
+
+
+
+

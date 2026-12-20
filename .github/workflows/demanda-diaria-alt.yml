@@ -76,7 +76,7 @@ jobs:
       continue-on-error: true
     - run: |
         git add demanda_diaria_Edesur.txt demanda_diaria_GBA.txt cortes.csv demanda_diaria.png
-        git add temp_???.csv
+        git add temp_???.csv temp_comparada.png
     # if ! git diff-index --quiet HEAD ; then echo "must_commit=yes" >> $GITHUB_ENV ; fi
     # ^ https://stackoverflow.com/questions/8123674/how-to-git-commit-nothing-without-an-error
     - id: git_push      

@@ -6,7 +6,7 @@ on:
     - cron: '8 12,20,1 * * *'    
   
 jobs:
-  run-r-script:
+  update-content:
     env:        
       datetime: ''
       USE_AMEND: 'false'
@@ -40,6 +40,25 @@ jobs:
       if: ${{ steps.fetch_cortes_ENRE.outcome == 'success' }}
       continue-on-error: true
       run: Rscript cortes_ENRE.R
+    - name: Fetch NOAA hourly climate data
+      # Obtener demanda diaria de NCEII año actual (y anterior sólo durante primeros días del año)
+      run: |
+        read -r year day_of_year <<< "$(date -u '+%Y %j')"
+        export years="$year"
+        if (( 10#$day_of_year <= 30 )); then
+          years="$years $((year - 1))"
+        fi
+
+        for year_i in $years; do
+          file="GHCNh_ARI0000SAEZ_${year_i}.psv"
+          url="https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/access/by-year/${year_i}/psv/${file}"
+          if curl --fail --show-error --location "$url" --output "${file}.part"; then
+            mv "${file}.part" "$file"
+          else
+            rm -f "${file}.part"
+            echo "::warning::Could not fetch $file"
+          fi
+        done
     - id: restore_if_not_success
       if: ${{ steps.cortes_ENRE.outcome != 'success' }}   
       run: |
@@ -53,7 +72,11 @@ jobs:
       with:
         name: ${{ github.run_id }}_demanda_diaria_${{ env.datetime }}
         path: demanda_diaria_${{ env.datetime }}.png
-    - run: git add demanda_diaria_Edesur.txt demanda_diaria_GBA.txt cortes.csv demanda_diaria.png
+    - run: Rscript hist_temperaturas.r
+      continue-on-error: true
+    - run: |
+        git add demanda_diaria_Edesur.txt demanda_diaria_GBA.txt cortes.csv demanda_diaria.png
+        git add temp_???.csv temp_comparada.png
     # if ! git diff-index --quiet HEAD ; then echo "must_commit=yes" >> $GITHUB_ENV ; fi
     # ^ https://stackoverflow.com/questions/8123674/how-to-git-commit-nothing-without-an-error
     - id: git_push      

@@ -41,6 +41,7 @@ jobs:
       continue-on-error: true
       run: Rscript cortes_ENRE.R
     - name: Fetch NOAA hourly climate data
+      # Obtener demanda diaria de NCEII año actual (y anterior sólo durante primeros días del año)
       run: |
         read -r year day_of_year <<< "$(date -u '+%Y %j')"
         export years="$year"
@@ -71,7 +72,11 @@ jobs:
       with:
         name: ${{ github.run_id }}_demanda_diaria_${{ env.datetime }}
         path: demanda_diaria_${{ env.datetime }}.png
-    - run: git add demanda_diaria_Edesur.txt demanda_diaria_GBA.txt cortes.csv demanda_diaria.png
+    - run: Rscript hist_temperaturas.r
+      continue-on-error: true
+    - run: |
+        git add demanda_diaria_Edesur.txt demanda_diaria_GBA.txt cortes.csv demanda_diaria.png
+        git add temp_???.csv
     # if ! git diff-index --quiet HEAD ; then echo "must_commit=yes" >> $GITHUB_ENV ; fi
     # ^ https://stackoverflow.com/questions/8123674/how-to-git-commit-nothing-without-an-error
     - id: git_push      

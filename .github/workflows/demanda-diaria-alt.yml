@@ -102,7 +102,7 @@ jobs:
         echo "::warning ::El repositorio no se actualizó"
   # Job que envía un mail  
   send-email:
-    needs: run-r-script
+    needs: update-content
     runs-on: ubuntu-latest
     env:
       datetime: ${{ needs.run-r-script.outputs.datetime }}

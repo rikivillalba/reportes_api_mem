@@ -140,7 +140,6 @@ plot_temperaturas <- function(
     ggplot(temp3, aes(x = LTM_fecha, y = T.med)) +
       geom_point(
         aes(y = T.med, fill = year(FECHA), color = shape_color), 
-#        color = "#FFFFFF00", 
         shape = 21
       ) +
       geom_line(
@@ -149,11 +148,6 @@ plot_temperaturas <- function(
         linewidth = 1.25, 
         linetype = "dashed"
       ) +
-    # + geom_rect(
-    #   data = temp3.loess[LTM_year == 0],
-    #   aes(ymin = ymin, ymax = ymax, width = 0.65, fill = T.med_var),
-    #   linewidth = 0.05, alpha = 0.7,show.legend = FALSE
-    # ) +
     geom_line(
       aes(y = T.med_hist, color = `Umbral 95%`), 
       data = melt(
@@ -164,7 +158,6 @@ plot_temperaturas <- function(
       linewidth = 1.25, 
       linetype = "longdash"
     ) +
-#    scale_fill_gradient(start = 1, end = 0.8, guide = "none") +
     scale_color_manual(
       values = c(
         `< 95% hist.` = "#80B1D3", 
@@ -181,10 +174,8 @@ plot_temperaturas <- function(
       high = "#BFBFBF",
       guide = guide_colorbar(title = "Temp.\nhistóricas")
     ) +
-#    scale_fill_manual(values = c(baja = "#80B1D3", sube = "#FB8072")) +
     scale_x_date(date_breaks = "2 week", date_labels = "%d-%b %y") +
     theme(
-#      legend.title = element_blank(),
       axis.text.x = element_text(angle = 90, size = 12, vjust = 0.5),
       axis.text.y = element_text(size = 12),
       axis.title.y = element_text(size = 14),
@@ -193,7 +184,13 @@ plot_temperaturas <- function(
       panel.grid = element_line(colour = "#F0F0F0"),
       panel.background = element_blank()
     ) +
-    labs(title = "Temperaturas históricas y último año móvil")
+    labs(
+      title = "Temperaturas históricas y último año móvil",
+      subtitle = sprintf(
+        "Actualizado: %s",        
+        format(temps_all[, max(DATE)], "%Y-%m-%d %H:%M", tz = local_tz)
+      ),
+    )
   plt
 }
 
@@ -204,7 +201,6 @@ library(ggplot2)
 library(gamlss)
 
 local_tz <- "America/Argentina/Buenos_Aires"
-min_date <- as.POSIXct(as.POSIXct("2008-01-01", tz = local_tz), tz = "UTC")
 plt_filename <- "temp_comparada.png"
 
 # cargar y compilar historia
@@ -230,7 +226,6 @@ temps_all <- local({
     DATE = "DATE", 
     TMP = "temperature"
   )
-
   rbindlist(list(temps_hist, temps_ncei, temps_rest)) |>
     _[!duplicated(DATE, fromLast = TRUE)] |>
     setkeyv("DATE")
@@ -251,9 +246,20 @@ local({
   }
 })
 
+browser()
+
+# otra versión
+# min_date <- as.POSIXct(as.POSIXct("2008-01-01", tz = local_tz), tz = "UTC")
+
+min_date <- seq.POSIXt(
+  to = temps_all[, max(DATE)],
+  length.out = 2,
+  by = "20 years"
+)[1L]
+
 # normalizar temps_all
 temps_all <- local({
-  r <- temps_all[, range(DATE)]
+  r <- temps_all[, pmax(range(DATE), min_date)]
   dts <- data.table(DATE = seq.POSIXt(r[1L], r[2L], by = "hour"))
   temps_all[dts, on = "DATE", by = .EACHI, .(TMP), roll = "nearest"]
 })
@@ -268,12 +274,9 @@ plt <- plot_temperaturas(
   days_ahead = 45L,
   n_yrs = 1L
 )
-
-png(plt_filename, width = 1600, height = 900, res = 144)
+png(plt_filename, width = 1600, height = 900, units = "px", res = 144)
 print(plt)
 dev.off()
-
-
-84679
-
-dir(pattern = "temp_\\d{3}.csv$")
+# svglite::svglite(sub("[.]png$", ".svg", plt_filename), width = 16, height = 9,scaling = 1.4)
+# print(plt)
+# dev.off()

@@ -2,8 +2,8 @@
 
 trunc_hours <- function(x, tz = "UTC") {
   as.POSIXct(
-    floor(as.numeric(x) / 3600) * 3600, 
-    origin = "1970-01-01", 
+    floor(as.numeric(x) / 3600) * 3600,
+    origin = "1970-01-01",
     tz = tz
   )
 }
@@ -22,7 +22,7 @@ fetch_NCEII <- function(year_i, path = ".") {
 }
 
 fread_single_file <- function(file, DATE = "DATE", TMP = "TMP", tz) {
-  fmts = c("%Y-%m-%dT%H:%M:%0S", "%Y-%m-%d %H:%M:%0S")
+  fmts <- c("%Y-%m-%dT%H:%M:%0S", "%Y-%m-%d %H:%M:%0S")
   h <- fread(
     file = file,
     select = c(DATE, TMP),
@@ -43,10 +43,10 @@ fread_all <- function(pattern, DATE, TMP, tz = "UTC") {
     return(dt)
   }
   for (f in files) {
-    h <- fread_single_file(f, DATE = DATE, TMP = TMP, tz = tz) |> 
+    h <- fread_single_file(f, DATE = DATE, TMP = TMP, tz = tz) |>
       _[!is.na(TMP) & TMP < 60 & TMP > -30] |>
       _[, DATE := trunc_hours(DATE, tz = tz)] |>
-      _[, by = .(DATE), .(TMP = mean(TMP, na.rm = TRUE))] 
+      _[, by = .(DATE), .(TMP = mean(TMP, na.rm = TRUE))]
     dt <- rbindlist(list(dt, h))
   }
   unique(setkeyv(dt, "DATE"), by = "DATE", fromLast = TRUE)
@@ -58,9 +58,9 @@ fread_all <- function(pattern, DATE, TMP, tz = "UTC") {
 #   T.med ~ pbc(LTM_yday, 5) + factor(LTM_year) + 0,
 #   sigma.formula = ~ pbc(LTM_yday, 5), data = temp3)
 plot_temperaturas <- function(
-  temps_all, 
-  local_tz, 
-  days_ahead = 45L, 
+  temps_all,
+  local_tz,
+  days_ahead = 45L,
   n_yrs = 1L
 ) {
   # Ojo al convertir fechas desde oct-2008 hasta mar-2009 (cambio de horario
@@ -107,16 +107,16 @@ plot_temperaturas <- function(
     LTM_fecha = temp3[LTM_yday == 1, LTM_fecha][1] + 1:366 - 1,
     LTM_year = 0
   )
-  
+
   temp3[LTM_year == 0, `shape_color` := "Año actual"]
   temp3.gamlss <- cbind(
     temp3.fake,
     as.data.table(predictAll(model, data = temp3, newdata = temp3.fake))
-  ) 
-  
+  )
+
   temp3.gamlss[, `> 95% hist.` := mu + 1.96 * sigma]
   temp3.gamlss[, `< 95% hist.` := mu - 1.96 * sigma]
-  
+
   lvls <- c(
     frio = "más fresco que la tendencia",
     calor = "más cálido que la tendencia"
@@ -135,32 +135,32 @@ plot_temperaturas <- function(
   temp3.loess |>
     _[T.med <= T.trend, T.med_grp := factor(lvls["frio"], lvls)] |>
     _[T.med > T.trend, T.med_grp := factor(lvls["calor"], lvls)]
-  
-  plt <- 
+
+  plt <-
     ggplot(temp3, aes(x = LTM_fecha, y = T.med)) +
-      geom_point(
-        aes(y = T.med, fill = year(FECHA), color = shape_color), 
-        shape = 21
-      ) +
-      geom_line(
-        aes(y = T.trend, color = "Media suavizada"),
-        data = temp3.loess[LTM_year == 0],
-        linewidth = 1.25, 
-        linetype = "dashed"
-      ) +
+    geom_point(
+      aes(y = T.med, fill = year(FECHA), color = shape_color),
+      shape = 21
+    ) +
     geom_line(
-      aes(y = T.med_hist, color = `Umbral 95%`), 
+      aes(y = T.trend, color = "Media suavizada"),
+      data = temp3.loess[LTM_year == 0],
+      linewidth = 1.25,
+      linetype = "dashed"
+    ) +
+    geom_line(
+      aes(y = T.med_hist, color = `Umbral 95%`),
       data = melt(
-        temp3.gamlss, 
+        temp3.gamlss,
         measure.vars = c("< 95% hist.", "> 95% hist."),
         variable.name = "Umbral 95%", value.name = "T.med_hist"
       ),
-      linewidth = 1.25, 
+      linewidth = 1.25,
       linetype = "longdash"
     ) +
     scale_color_manual(
       values = c(
-        `< 95% hist.` = "#80B1D3", 
+        `< 95% hist.` = "#80B1D3",
         `> 95% hist.` = "#FB8072",
         `Media suavizada` = "#563265",
         `Año actual` = "#392143"
@@ -170,11 +170,14 @@ plot_temperaturas <- function(
       guide = guide_legend(title = "Ref.")
     ) +
     scale_fill_gradient(
-      low = "#FFFFFF", 
+      low = "#FFFFFF",
       high = "#BFBFBF",
       guide = guide_colorbar(title = "Temp.\nhistóricas")
     ) +
     scale_x_date(date_breaks = "2 week", date_labels = "%d-%b %y") +
+    scale_y_continuous(
+      name = "Temperatura media diaria", n.breaks = 8
+    ) +
     theme(
       axis.text.x = element_text(angle = 90, size = 12, vjust = 0.5),
       axis.text.y = element_text(size = 12),
@@ -187,7 +190,7 @@ plot_temperaturas <- function(
     labs(
       title = "Temperaturas históricas y último año móvil",
       subtitle = sprintf(
-        "Actualizado: %s",        
+        "Actualizado: %s",
         format(temps_all[, max(DATE)], "%Y-%m-%d %H:%M", tz = local_tz)
       ),
     )
@@ -209,21 +212,21 @@ plt_filename <- "temp_comparada.png"
 temps_all <- local({
   temps_hist <- fread_all(
     pattern = c("^temp_\\d{3}[.]csv$"),
-    DATE = "DATE", 
+    DATE = "DATE",
     TMP = "TMP"
   )
   temps_rest <- fread_all(
     pattern = c(
-      "^demanda_diaria_GBA[.]txt$", 
+      "^demanda_diaria_GBA[.]txt$",
       "^demanda_diaria_GBA_\\d{3}[.]txt$"
     ),
-    DATE = "fecha", 
+    DATE = "fecha",
     TMP = "temp"
   )
   # https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh_DOCUMENTATION.pdf
   temps_ncei <- fread_all(
     pattern = c("^GHCNh_ARI0000SAEZ_\\d{4}[.]psv$"),
-    DATE = "DATE", 
+    DATE = "DATE",
     TMP = "temperature"
   )
   rbindlist(list(temps_hist, temps_ncei, temps_rest)) |>
@@ -234,7 +237,7 @@ temps_all <- local({
 # escribir historia en disco
 local({
   chunk_size <- 50000
-  N <- temps_all[,.N]
+  N <- temps_all[, .N]
   for (i in seq_len(ceiling(N / chunk_size))) {
     fwrite(
       temps_all[((i - 1L) * chunk_size + 1L):min(i * chunk_size, N)],
@@ -277,6 +280,3 @@ plt <- plot_temperaturas(
 png(plt_filename, width = 1600, height = 900, units = "px", res = 144)
 print(plt)
 dev.off()
-# svglite::svglite(sub("[.]png$", ".svg", plt_filename), width = 16, height = 9,scaling = 1.4)
-# print(plt)
-# dev.off()
